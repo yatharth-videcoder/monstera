@@ -79,6 +79,7 @@
       this.coinComboTime = 0;
       this.coinComboStep = 0;
       this.lowHpIntensity = false;
+      this._lastSfx = Object.create(null);
       try {
         this.muted = localStorage.getItem('riftbound_mute') === '1';
       } catch {}
@@ -381,11 +382,53 @@
       this._toneOn(this.sfxBus, 'triangle', 180, 62, 0.12, 0.12, null, 0.004, false);
     }
 
+    _canPlay(key, minGapMs) {
+      const now = performance.now();
+      const prev = this._lastSfx[key] || 0;
+      if (now - prev < minGapMs) return false;
+      this._lastSfx[key] = now;
+      return true;
+    }
+
     playExplosion(big) {
+      if (!big && !this._canPlay('exp', 52)) return;
       const dur = big ? 0.65 : 0.28;
-      const vol = big ? 0.26 : 0.17;
+      const vol = big ? 0.26 : 0.16;
       this._noiseOn(this.sfxBus, dur, vol, null, big ? 480 : 900);
-      this._toneOn(this.sfxBus, 'sine', big ? 115 : 145, 30, dur * 0.9, big ? 0.28 : 0.16, null, 0.005, big);
+      this._toneOn(this.sfxBus, 'sine', big ? 115 : 145, 30, dur * 0.9, big ? 0.28 : 0.15, null, 0.005, big);
+    }
+
+    playChainZap() {
+      if (!this._canPlay('zap', 55)) return;
+      this._toneOn(this.sfxBus, 'sawtooth', 1240, 280, 0.09, 0.08, null, 0.002, true);
+      this._noiseOn(this.sfxBus, 0.045, 0.06, null, 3800);
+    }
+
+    playBladeStorm() {
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      for (let i = 0; i < 4; i++) {
+        this._toneOn(this.sfxBus, 'triangle', 720 + i * 160, 260, 0.12, 0.09, now + i * 0.032, 0.003, true);
+      }
+      this._noiseOn(this.sfxBus, 0.14, 0.11, now, 3200);
+    }
+
+    playShadowLegion() {
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      // Ominous low "ARISE" horn + crystalline violet shimmer
+      this._toneOn(this.sfxBus, 'sawtooth', 110, 82, 0.55, 0.17, now, 0.04, true);
+      this._toneOn(this.sfxBus, 'sine', 165, 110, 0.6, 0.15, now, 0.04, true);
+      this._toneOn(this.sfxBus, 'triangle', 440, 659, 0.36, 0.09, now + 0.08, 0.02, true);
+      this._noiseOn(this.sfxBus, 0.42, 0.13, now, 900);
+    }
+
+    playDiveSlam() {
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      this._noiseOn(this.sfxBus, 0.34, 0.24, now, 620);
+      this._toneOn(this.sfxBus, 'sine', 160, 28, 0.38, 0.28, now, 0.004, true);
+      this._toneOn(this.sfxBus, 'sawtooth', 520, 90, 0.18, 0.12, now, 0.003, false);
     }
 
     playShellKick() {
