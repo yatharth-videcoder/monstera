@@ -41,6 +41,12 @@
   const btnAtm = document.getElementById('btn-atm');
   const btnPause = document.getElementById('btn-pause');
   const utilityBar = document.getElementById('utility-bar');
+  const abilityDock = document.getElementById('ability-dock');
+  const abDash = document.getElementById('ab-dash');
+  const abBlades = document.getElementById('ab-blades');
+  const abLegion = document.getElementById('ab-legion');
+  const abStorm = document.getElementById('ab-storm');
+  const abStormCount = document.getElementById('ab-storm-count');
   const icoPause = document.getElementById('ico-pause');
   const icoPlay = document.getElementById('ico-play');
   const btnStart = document.getElementById('btn-start');
@@ -177,6 +183,26 @@
       } else {
         bossHud.classList.add('hidden');
       }
+
+      // Live Ability Cooldown Dock!
+      if (abDash && abBlades && abLegion && abStorm) {
+        const dashPct = 1 - TB.clamp((p.dashCooldown || 0) / TB.PHYSICS.DASH_COOLDOWN, 0, 1);
+        abDash.classList.toggle('cooling', dashPct < 0.99);
+        abDash.querySelector('.ab-fill').style.height = (dashPct * 100).toFixed(0) + '%';
+
+        const bPct = 1 - TB.clamp((p.bladeStormCd || 0) / TB.PHYSICS.BLADE_STORM_CD, 0, 1);
+        abBlades.classList.toggle('cooling', bPct < 0.99);
+        abBlades.querySelector('.ab-fill').style.height = (bPct * 100).toFixed(0) + '%';
+
+        const lPct = 1 - TB.clamp((p.legionCd || 0) / TB.PHYSICS.LEGION_CD, 0, 1);
+        abLegion.classList.toggle('cooling', lPct < 0.99);
+        abLegion.querySelector('.ab-fill').style.height = (lPct * 100).toFixed(0) + '%';
+
+        const ocPct = TB.clamp((game.overchargeKills || 0) / TB.PHYSICS.OVERCHARGE_KILLS, 0, 1);
+        abStorm.classList.toggle('empty', p.novas <= 0);
+        abStorm.querySelector('.ab-fill').style.height = (ocPct * 100).toFixed(0) + '%';
+        abStormCount.textContent = p.novas + 'x';
+      }
     },
 
     syncMode(mode, game) {
@@ -184,6 +210,7 @@
       pauseOverlay.classList.toggle('hidden', mode !== 'paused');
       gameoverOverlay.classList.toggle('hidden', mode !== 'gameover');
       hudLayer.classList.toggle('hidden', mode !== 'playing' && mode !== 'paused');
+      if (abilityDock) abilityDock.classList.toggle('hidden', mode !== 'playing');
       btnSkipIntro.classList.toggle('hidden', mode !== 'intro');
       if (utilityBar) utilityBar.classList.toggle('hidden', mode === 'intro');
       if (mode !== 'playing' && mode !== 'paused') bossHud.classList.add('hidden');
@@ -328,6 +355,10 @@
         game.input.lock = isDown; break;
       case 'KeyE': case 'KeyB':
         if (isDown) game.input.novaPressed = true; break;
+      case 'KeyR': case 'KeyU':
+        if (isDown) game.input.bladesPressed = true; break;
+      case 'KeyV': case 'KeyH':
+        if (isDown) game.input.legionPressed = true; break;
     }
   }
 
