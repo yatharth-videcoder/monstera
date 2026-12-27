@@ -118,9 +118,11 @@
       <div class="key-hints">
         <span><kbd>A/D</kbd> Move</span>
         <span><kbd>Space</kbd> Jump &times;2</span>
-        <span><kbd>Q/L</kbd> Shadow Step</span>
         <span><kbd>J/Click</kbd> Slash</span>
-        <span><kbd>E</kbd> Stormsurge</span>
+        <span><kbd>Q</kbd> Blitz Dash</span>
+        <span><kbd>R</kbd> Blades</span>
+        <span><kbd>V</kbd> Legion</span>
+        <span><kbd>E</kbd> Storm</span>
       </div>
     </div>
 
@@ -132,10 +134,12 @@
         <div class="controls-list">
           <div><kbd>A / D</kbd> or <kbd>&larr; / &rarr;</kbd></div><div>Move</div>
           <div><kbd>Space</kbd> / <kbd>K</kbd></div><div>Jump &amp; Double Jump (S+Jump drops)</div>
-          <div><kbd>Q</kbd> / <kbd>L</kbd> / <kbd>Ctrl</kbd></div><div>Shadow Step (Blink Dash)</div>
-          <div><kbd>J</kbd> / <kbd>Z</kbd> / <kbd>Left Click</kbd></div><div>Energy Slash (hold auto-fire)</div>
-          <div><kbd>Shift</kbd></div><div>Lock Aim</div>
-          <div><kbd>E</kbd> / <kbd>Right Click</kbd></div><div>Stormsurge (Lightning Clear)</div>
+          <div><kbd>Q</kbd> / <kbd>L</kbd> / <kbd>Ctrl</kbd></div><div>Blitz Dash (Slices enemies, resets on kill!)</div>
+          <div><kbd>R</kbd> / <kbd>U</kbd></div><div>Blade Tempest (9 Homing Daggers)</div>
+          <div><kbd>V</kbd> / <kbd>H</kbd></div><div>Shadow Legion (3 Charging Knights)</div>
+          <div><kbd>S</kbd> in Midair</div><div>Abyssal Dive-Slam (Twin Shockwaves)</div>
+          <div><kbd>J</kbd> / <kbd>Z</kbd> / <kbd>Left Click</kbd></div><div>Fang Slash (+ Chain Lightning on kill)</div>
+          <div><kbd>E</kbd> / <kbd>Right Click</kbd></div><div>Stormsurge (Recharges every 10 kills!)</div>
         </div>
         <div class="btn-row">
           <button id="btn-resume" class="btn-primary">Resume</button>
@@ -163,6 +167,30 @@
           <button id="btn-menu" class="btn-ghost">Title</button>
         </div>
         <div class="modal-hint">Press <kbd>Enter</kbd> or <kbd>Space</kbd> to re-enter</div>
+      </div>
+    </div>
+
+    <!-- Minimal Live Ability Cooldown Dock (bottom-right) -->
+    <div id="ability-dock" class="ability-dock hidden" aria-label="Abilities">
+      <div class="ab-slot" id="ab-dash" title="Shadow Step Blitz (Q / L / Ctrl)">
+        <div class="ab-fill"></div>
+        <span class="ab-key">Q</span>
+        <span class="ab-name">Blitz</span>
+      </div>
+      <div class="ab-slot" id="ab-blades" title="Blade Tempest — 9 Homing Daggers (R / U)">
+        <div class="ab-fill"></div>
+        <span class="ab-key">R</span>
+        <span class="ab-name">Blades</span>
+      </div>
+      <div class="ab-slot" id="ab-legion" title="Shadow Legion — Arise! (V / H)">
+        <div class="ab-fill"></div>
+        <span class="ab-key">V</span>
+        <span class="ab-name">Legion</span>
+      </div>
+      <div class="ab-slot ab-storm" id="ab-storm" title="Stormsurge — Lightning Apocalypse (E / Right Click)">
+        <div class="ab-fill"></div>
+        <span class="ab-key">E</span>
+        <span class="ab-name" id="ab-storm-count">1</span>
       </div>
     </div>
 
