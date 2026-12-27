@@ -796,30 +796,29 @@
       ctx.restore();
     }
 
-    // Subtle bio-lightning aura during Dash, Awakening, or High Combo!
-    if (awakened || p.dashing || p.speedBoostTimer > 0) {
-      const auraR = awakened ? 21 : 14;
+    // Subtle bio-lightning aura during Dash, Awakening, Dive-Slam, or High Combo!
+    if (awakened || p.dashing || p.slamming || p.speedBoostTimer > 0) {
+      const auraR = awakened ? 24 : p.slamming ? 19 : 15;
       const halo = ctx.createRadialGradient(cx, bottomY - 11, 2, cx, bottomY - 11, auraR);
-      halo.addColorStop(0, TB.hexRgba(awakened ? '#b084ff' : '#5ce0ff', awakened ? 0.36 : 0.24));
+      halo.addColorStop(0, TB.hexRgba(awakened || p.slamming ? '#b084ff' : '#5ce0ff', awakened ? 0.42 : 0.28));
       halo.addColorStop(1, 'rgba(92, 224, 255, 0)');
       ctx.fillStyle = halo;
       ctx.beginPath();
       ctx.arc(cx, bottomY - 11, auraR, 0, Math.PI * 2);
       ctx.fill();
 
-      // Crackling arcs around hunter!
-      const boltTick = Math.floor(time * 24);
-      if (boltTick % 2 === 0 || p.dashing) {
+      const boltTick = Math.floor(time * 26);
+      if (boltTick % 2 === 0 || p.dashing || p.slamming) {
         TB.drawLightning(
           ctx,
-          cx + (TB.hash(boltTick * 7) - 0.5) * 10,
+          cx + (TB.hash(boltTick * 7) - 0.5) * 12,
           bottomY - 2,
-          cx + (TB.hash(boltTick * 19) - 0.5) * 16,
-          bottomY - 22,
-          awakened ? '#b88aff' : '#5ce6ff',
-          0.9,
+          cx + (TB.hash(boltTick * 19) - 0.5) * 18,
+          bottomY - 24,
+          awakened || p.slamming ? '#c08eff' : '#5ce6ff',
+          1.0,
           4,
-          5.5,
+          6.0,
           boltTick
         );
       }
@@ -1726,6 +1725,116 @@
       ctx.fillStyle = 'rgba(130, 210, 255, ' + (((t - (totalDur - 0.35)) / 0.35) * 0.45).toFixed(3) + ')';
       ctx.fillRect(0, 0, W, H);
     }
+  };
+
+  // ---- Summoned Shadow Legion Warrior ("Arise!") ----
+  TB.drawShadowKnight = function (ctx, k, camX, time) {
+    const x = k.x - camX;
+    const y = k.y;
+    const fade = TB.clamp(k.life / 0.45, 0, 1);
+    const dir = k.vx >= 0 ? 1 : -1;
+    ctx.save();
+    ctx.globalAlpha = 0.88 * fade;
+    ctx.translate(x + k.w / 2, y + k.h);
+    if (dir < 0) ctx.scale(-1, 1);
+
+    // Glowing violet aura behind knight
+    const aura = ctx.createRadialGradient(0, -13, 2, 0, -13, 22);
+    aura.addColorStop(0, 'rgba(168, 120, 255, 0.36)');
+    aura.addColorStop(1, 'rgba(0,0,0,0)');
+    drawCircle(ctx, 0, -13, 22, aura);
+
+    // Tattered smoke cape trailing behind
+    ctx.fillStyle = '#140f24';
+    ctx.beginPath();
+    ctx.moveTo(-4, -18);
+    ctx.lineTo(-22, -16 + Math.sin(time * 18 + k.seed) * 3);
+    ctx.lineTo(-16, -8);
+    ctx.lineTo(-24, -4 - Math.sin(time * 16 + k.seed) * 2.5);
+    ctx.lineTo(-4, -3);
+    ctx.closePath();
+    ctx.fill();
+
+    // Dark obsidian armor torso & horned helm
+    fillRR(ctx, -6, -21, 12, 16, 3.5, '#0f0c1c');
+    fillRR(ctx, -5, -20, 10, 14, 3, '#2b204d');
+    fillRR(ctx, -4.5, -28, 9, 8, 3, '#17112b');
+    // Horns & glowing cyan eyes
+    ctx.fillStyle = '#a985ff';
+    ctx.beginPath();
+    ctx.moveTo(-3.5, -27); ctx.lineTo(-6, -34); ctx.lineTo(-1, -28);
+    ctx.moveTo(3.5, -27); ctx.lineTo(6, -34); ctx.lineTo(1, -28);
+    ctx.fill();
+    fillRR(ctx, 0.6, -24.5, 3.4, 1.4, 0.7, '#7cf0ff');
+
+    // Sweeping giant spectral greatsword arc
+    ctx.strokeStyle = '#b78eff';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.arc(6, -12, 14, -1.1, 0.9);
+    ctx.stroke();
+    ctx.strokeStyle = '#e8f9ff';
+    ctx.lineWidth = 1.0;
+    ctx.beginPath();
+    ctx.arc(7, -12, 13.5, -0.85, 0.65);
+    ctx.stroke();
+
+    ctx.restore();
+  };
+
+  // ---- Homing Spectral Dagger (Blade Tempest) ----
+  TB.drawHomingBlade = function (ctx, b, camX) {
+    const x = b.x - camX;
+    const y = b.y;
+    const ang = Math.atan2(b.vy, b.vx);
+    ctx.save();
+    // Luminous curved tail ribbon
+    if (b.trail && b.trail.length > 1) {
+      ctx.strokeStyle = 'rgba(183, 142, 255, 0.48)';
+      ctx.lineWidth = 3.0;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      ctx.moveTo(b.trail[0].x - camX, b.trail[0].y);
+      for (let i = 1; i < b.trail.length; i++) ctx.lineTo(b.trail[i].x - camX, b.trail[i].y);
+      ctx.lineTo(x, y);
+      ctx.stroke();
+    }
+    ctx.translate(x, y);
+    ctx.rotate(ang);
+    ctx.fillStyle = '#7ce6ff';
+    ctx.beginPath();
+    ctx.moveTo(6.5, 0);
+    ctx.lineTo(-4.5, -2.5);
+    ctx.lineTo(-2.5, 0);
+    ctx.lineTo(-4.5, 2.5);
+    ctx.closePath();
+    ctx.fill();
+    drawCircle(ctx, 2, 0, 1.4, '#ffffff');
+    ctx.restore();
+  };
+
+  // ---- Abyssal Dive-Slam Ground Shockwave Crest ----
+  TB.drawGroundWave = function (ctx, wv, camX) {
+    const x = wv.x - camX;
+    const y = wv.y;
+    const a = TB.clamp(wv.life / wv.maxLife, 0, 1);
+    const dir = wv.vx >= 0 ? 1 : -1;
+    ctx.save();
+    ctx.globalAlpha = a;
+    ctx.translate(x, y);
+    ctx.scale(dir, 1);
+    const g = ctx.createLinearGradient(0, -24, 0, 2);
+    g.addColorStop(0, '#eefaff');
+    g.addColorStop(0.38, '#7cd9f5');
+    g.addColorStop(1, '#8c62eb');
+    ctx.fillStyle = g;
+    ctx.beginPath();
+    ctx.moveTo(-12, 0);
+    ctx.quadraticCurveTo(-2, -14, 6, -24);
+    ctx.quadraticCurveTo(10, -10, 4, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
   };
 
   TB.drawHUD = function () {};
