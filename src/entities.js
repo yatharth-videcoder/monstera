@@ -25,6 +25,9 @@
       this.dashCooldown = 0;
       this.dashing = false;
       this.dashDir = 1;
+      this.slamming = false;
+      this.bladeStormCd = 0;
+      this.legionCd = 0;
       this.speedBoostTimer = 0;
       this.flipping = false;
       this.flipAngle = 0;
@@ -80,6 +83,8 @@
       if (this.invuln > 0) this.invuln -= dt;
       if (this.starTimer > 0) this.starTimer -= dt;
       if (this.dashCooldown > 0) this.dashCooldown -= dt;
+      if (this.bladeStormCd > 0) this.bladeStormCd -= dt;
+      if (this.legionCd > 0) this.legionCd -= dt;
       if (this.speedBoostTimer > 0) this.speedBoostTimer -= dt;
 
       this.scaleX += (1 - this.scaleX) * Math.min(1, dt * 14);
@@ -95,18 +100,29 @@
         this.jumpBuffer = P.JUMP_BUFFER;
       }
 
-      // Air Dash / Dodge Burst (Q / L / Ctrl)
+      // Air Dash / Lethal Shadow Step!
       if (input.dashPressed && this.dashCooldown <= 0 && !this.dashing) {
         this.dashing = true;
+        this.slamming = false;
         this.dashTimer = P.DASH_TIME;
         this.dashCooldown = P.DASH_COOLDOWN;
         this.dashDir = input.left ? -1 : input.right ? 1 : this.facing;
         this.facing = this.dashDir;
-        this.invuln = Math.max(this.invuln, P.DASH_TIME + 0.08);
+        this.invuln = Math.max(this.invuln, P.DASH_TIME + 0.14);
         this.vy = 0;
-        this.squash(1.24, 0.8);
+        this.squash(1.26, 0.78);
         TB.audio.playDash();
-        game.spawnRing(this.x + this.w / 2, this.y + this.h / 2, '#9edcf0', 12);
+        game.spawnRing(this.x + this.w / 2, this.y + this.h / 2, '#9edcf0', 16);
+        game.spawnStormBolt(this.x + this.w / 2, this.y - 6, this.y + this.h + 4, '#7cd9f5');
+      }
+
+      // Midair Abyssal Dive-Slam (press S / Down while airborne and not holding jump!)
+      if (!this.onGround && !this.dashing && !this.slamming && input.down && !input.jumpHeld && !input.lock && this.vy > -180) {
+        this.slamming = true;
+        this.vy = P.SLAM_SPEED;
+        this.vx *= 0.25;
+        this.squash(0.76, 1.32);
+        this.invuln = Math.max(this.invuln, 0.28);
       }
 
       // Drop through thin platforms with Down + Jump
@@ -271,9 +287,13 @@
         }
       }
 
-      // Ground state transitions + landing squash!
+      // Ground state transitions + landing squash + ABYSSAL DIVE-SLAM impact!
       if (this.onGround) {
-        if (!wasOnGround && prevVy > 70) {
+        if (this.slamming) {
+          this.slamming = false;
+          this.squash(1.42, 0.68);
+          game.triggerDiveSlam(this.x + this.w / 2, this.y + this.h);
+        } else if (!wasOnGround && prevVy > 70) {
           this.squash(1.2, 0.82);
           game.spawnDust(this.x + this.w / 2, this.y + this.h, 5);
         }
@@ -296,9 +316,21 @@
         this.shoot(game);
       }
 
-      // Nova Bomb!
+      // Nova Bomb / Stormsurge!
       if (input.novaPressed && this.novas > 0) {
         game.triggerNova();
+      }
+
+      // Blade Tempest (R / U): 9 Homing Spectral Daggers!
+      if (input.bladesPressed && this.bladeStormCd <= 0) {
+        this.bladeStormCd = P.BLADE_STORM_CD;
+        game.triggerBladeStorm();
+      }
+
+      // Shadow Legion (V / H): "Arise" — 3 Charging Shadow Knights!
+      if (input.legionPressed && this.legionCd <= 0) {
+        this.legionCd = P.LEGION_CD;
+        game.triggerShadowLegion();
       }
 
       // Running cycle animation
@@ -444,8 +476,11 @@
       const oy = this.y + (this.crouching ? 5.5 : 8.5) + this.aimY * 10;
       const baseAngle = Math.atan2(this.aimY, this.aimX);
 
+      // Every 3rd Fang Slash unleashes a piercing crescent twin-wave!
+      this._shotCount = ((this._shotCount || 0) + 1) % 3;
+
       if (this.weapon === 'SPREAD') {
-        const angles = [-0.32, -0.16, 0, 0.16, 0.32];
+        const angles = [-0.36, -0.18, 0, 0.18, 0.36];
         for (const da of angles) {
           const a = baseAngle + da;
           game.playerBullets.push({
@@ -457,7 +492,7 @@
             color: def.color,
             core: def.core,
             glow: def.glow,
-            pierce: def.pierce,
+            pierce: true,
             bounce: false,
             weapon: this.weapon,
             life: 1.25,
@@ -480,18 +515,19 @@
           life: 2.0,
         });
       } else {
+        const isPowerShot = this.weapon === 'RIFLE' && this._shotCount === 0;
         game.playerBullets.push({
           x: ox, y: oy, prevX: ox, prevY: oy,
           vx: Math.cos(baseAngle) * def.speed,
           vy: Math.sin(baseAngle) * def.speed,
-          r: def.radius,
-          damage: def.damage,
-          color: def.color,
+          r: isPowerShot ? def.radius * 1.45 : def.radius,
+          damage: isPowerShot ? def.damage + 1 : def.damage,
+          color: isPowerShot ? '#b78eff' : def.color,
           core: def.core,
-          glow: def.glow,
-          pierce: def.pierce,
+          glow: isPowerShot ? 'rgba(183, 142, 255, 0.5)' : def.glow,
+          pierce: def.pierce || isPowerShot,
           bounce: false,
-          weapon: this.weapon,
+          weapon: isPowerShot ? 'LASER' : this.weapon,
           life: 1.35,
         });
       }
