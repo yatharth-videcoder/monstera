@@ -58,6 +58,12 @@
       this.seenStory = new Set();
       this.dialogueTimer = 0;
       this.stormBolts = [];
+      this.homingBlades = [];
+      this.shadowLegion = [];
+      this.groundWaves = [];
+      this.chainArcs = [];
+      this.overchargeKills = 0;
+      this.hordeTimer = 1.6;
 
       this.world = new TB.World(this);
       this.player = new TB.Player(48, (TB.REACH.BASE_GROUND_ROW - 2) * T);
@@ -65,7 +71,7 @@
       this.input = {
         left: false, right: false, up: false, down: false,
         jumpHeld: false, jumpPressed: false,
-        dashPressed: false,
+        dashPressed: false, bladesPressed: false, legionPressed: false,
         shootHeld: false, lock: false, novaPressed: false,
         mouseActive: false, mouseWorld: null,
       };
@@ -253,6 +259,12 @@
       this.seenStory = new Set();
       this.dialogueTimer = 0;
       this.stormBolts = [];
+      this.homingBlades = [];
+      this.shadowLegion = [];
+      this.groundWaves = [];
+      this.chainArcs = [];
+      this.overchargeKills = 0;
+      this.hordeTimer = 1.4;
       TB.audio.lowHpIntensity = false;
       if (this.ui && this.ui.hideDialogue) this.ui.hideDialogue();
 
@@ -265,6 +277,8 @@
       this.input.jumpPressed = false;
       this.input.dashPressed = false;
       this.input.novaPressed = false;
+      this.input.bladesPressed = false;
+      this.input.legionPressed = false;
     }
 
     queueBossArena(arena) {
@@ -370,9 +384,9 @@
     addScore(basePoints, label, x, y, color, extendCombo) {
       if (this.demoMode) return;
       if (extendCombo) {
-        this.combo = Math.min(8, this.combo + 1);
+        this.combo = Math.min(20, this.combo + 1);
         this.maxCombo = Math.max(this.maxCombo, this.combo);
-        this.comboTimer = 4.0;
+        this.comboTimer = 4.4;
       }
       const mult = extendCombo ? this.combo : 1;
       const diffMult = this.getDiffConfig().scoreMult || 1.0;
@@ -505,20 +519,52 @@
       this.stormBolts.push({ x, y1, y2, color: color || '#7cd9f5', life: 0.28, maxLife: 0.28, seed: Math.random() * 100 });
     }
 
-    killEnemy(e, isShellOrStomp) {
+    killEnemy(e, isShellOrStomp, suppressChain) {
       if (!e.alive) return;
       e.alive = false;
       this.kills++;
+      this.overchargeKills = (this.overchargeKills || 0) + 1;
+      if (!this.demoMode && this.overchargeKills >= TB.PHYSICS.OVERCHARGE_KILLS) {
+        this.overchargeKills = 0;
+        if (this.player.novas < 5) {
+          this.player.novas++;
+          this.spawnFloatingText(this.player.x + 6, this.player.y - 26, 'STORMSURGE READY', '#b78eff');
+          this.spawnRing(this.player.x + 6, this.player.y + 10, '#b78eff', 26);
+        }
+      }
+
       TB.audio.playExplosion(false);
       this.addShake(isShellOrStomp ? 3.2 : 1.9);
       this.spawnRing(e.x + e.w / 2, e.y + e.h / 2, '#9d7aff', 20);
-      this.spawnBurst(e.x + e.w / 2, e.y + e.h / 2, '#7cd9f5', 10, 105);
-      this.spawnBurst(e.x + e.w / 2, e.y + e.h / 2, '#b78eff', 6, 70);
+      this.spawnBurst(e.x + e.w / 2, e.y + e.h / 2, '#7cd9f5', 10, 110);
+      this.spawnBurst(e.x + e.w / 2, e.y + e.h / 2, '#b78eff', 6, 75);
       const pts = isShellOrStomp ? Math.max(e.score, TB.SCORE.SHELL_KILL) : e.score;
-      this.addScore(pts, isShellOrStomp ? 'SLAIN' : '', e.x + e.w / 2, e.y - 4, '#a6e4ff', true);
+      const callout = this.combo >= 12 ? 'GODLIKE' : this.combo >= 8 ? 'OVERKILL' : isShellOrStomp ? 'OBLITERATED' : '';
+      this.addScore(pts, callout, e.x + e.w / 2, e.y - 4, this.combo >= 10 ? '#b78eff' : '#a6e4ff', true);
       if (this.kills === 1) this.triggerStory('firstKill');
 
-      if (Math.random() < 0.35) {
+      if (!suppressChain && !this.demoMode) {
+        const cx = e.x + e.w / 2;
+        const cy = e.y + e.h / 2;
+        let nearest = null;
+        let bestD = 105;
+        for (const o of this.enemies) {
+          if (!o.alive || o === e) continue;
+          const d = Math.hypot(o.x + o.w / 2 - cx, o.y + o.h / 2 - cy);
+          if (d < bestD) { bestD = d; nearest = o; }
+        }
+        if (nearest) {
+          const tx = nearest.x + nearest.w / 2;
+          const ty = nearest.y + nearest.h / 2;
+          this.chainArcs.push({ x1: cx, y1: cy, x2: tx, y2: ty, color: '#7cd9f5', life: 0.16, maxLife: 0.16, seed: Math.random() * 100 });
+          TB.audio.playChainZap();
+          nearest.hp -= 2;
+          nearest.hitFlash = 0.1;
+          if (nearest.hp <= 0) this.killEnemy(nearest, true, true);
+        }
+      }
+
+      if (Math.random() < 0.42) {
         this.pickups.push({
           kind: 'coin',
           x: e.x + 2, y: e.y,
@@ -532,35 +578,99 @@
       }
     }
 
+    triggerBladeStorm() {
+      const p = this.player;
+      const ox = p.x + p.w / 2;
+      const oy = p.y + p.h / 2;
+      TB.audio.playBladeStorm();
+      this.addShake(2.6);
+      this.spawnRing(ox, oy, '#b78eff', 28);
+      this.triggerStory('firstBlades');
+      for (let i = 0; i < 9; i++) {
+        const ang = -Math.PI * 0.85 + (i / 8) * Math.PI * 1.1;
+        this.homingBlades.push({
+          x: ox, y: oy,
+          vx: Math.cos(ang) * 165 * (p.facing || 1),
+          vy: Math.sin(ang) * 165 - 60,
+          speed: 360,
+          damage: 3,
+          life: 2.2,
+          trail: [],
+        });
+      }
+    }
+
+    triggerShadowLegion() {
+      const p = this.player;
+      TB.audio.playShadowLegion();
+      TB.audio.playThunder();
+      this.flashAlpha = 0.28;
+      this.addShake(5.0);
+      this.showBanner('Arise', 'Shadow Legion', '#b78eff', 1.25);
+      this.triggerStory('firstLegion');
+      const dir = p.facing || 1;
+      for (let i = 0; i < 3; i++) {
+        const sx = p.x - dir * (18 + i * 26);
+        const sy = p.y - 10 - i * 4;
+        this.shadowLegion.push({
+          x: sx, y: sy,
+          w: 16, h: 28,
+          vx: dir * (255 + i * 28),
+          life: 1.75,
+          seed: Math.random() * 10,
+          hitSet: new Set(),
+        });
+        this.spawnStormBolt(sx + 8, 0, sy + 28, '#b78eff');
+      }
+    }
+
+    triggerDiveSlam(cx, groundY) {
+      TB.audio.playDiveSlam();
+      this.addShake(6.5);
+      this.spawnRing(cx, groundY - 4, '#7cd9f5', 46);
+      this.spawnStormBolt(cx, 0, groundY, '#7cd9f5');
+      this.groundWaves.push({ x: cx, y: groundY, vx: 260, life: 0.72, maxLife: 0.72, hitSet: new Set() });
+      this.groundWaves.push({ x: cx, y: groundY, vx: -260, life: 0.72, maxLife: 0.72, hitSet: new Set() });
+      for (const e of this.enemies) {
+        if (!e.alive) continue;
+        if (Math.hypot(e.x + e.w / 2 - cx, e.y + e.h / 2 - groundY) < 62) {
+          this.killEnemy(e, true);
+        }
+      }
+      if (this.boss && this.boss.alive && Math.hypot(this.boss.x + 28 - cx, this.boss.y + 26 - groundY) < 90) {
+        this.boss.damage(8, this);
+      }
+    }
+
     triggerNova() {
       this.player.novas -= 1;
-      this.player.invuln = Math.max(this.player.invuln, 1.0);
+      this.player.invuln = Math.max(this.player.invuln, 1.15);
       this.novaWave = { x: this.player.x + this.player.w / 2, y: this.player.y + this.player.h / 2, r: 8 };
-      this.flashAlpha = 0.52;
-      this.hitstop = 0.065;
-      this.addShake(7.5);
+      this.flashAlpha = 0.62;
+      this.hitstop = 0.055;
+      this.addShake(8.5);
       TB.audio.playNova();
 
       const cleared = this.enemyBullets.length;
       for (const b of this.enemyBullets) {
-        this.spawnBurst(b.x, b.y, '#f4cf7a', 2, 55);
+        this.spawnBurst(b.x, b.y, '#7cd9f5', 2, 55);
       }
       this.enemyBullets = [];
-      if (cleared > 0) this.addScore(cleared * 50, 'Cleared', this.player.x, this.player.y - 18, '#88cfe0', true);
+      if (cleared > 0) this.addScore(cleared * 75, 'Vaporized', this.player.x, this.player.y - 18, '#88cfe0', true);
 
       for (const e of this.enemies) {
-        if (e.alive && e.x > this.camX - 20 && e.x < this.camX + TB.W + 20) {
-          this.killEnemy(e, true);
+        if (e.alive && e.x > this.camX - 24 && e.x < this.camX + TB.W + 24) {
+          this.killEnemy(e, true, true);
         }
       }
       if (this.boss && this.boss.alive) {
-        this.boss.damage(12, this);
+        this.boss.damage(16, this);
       }
       this.showBanner('Stormsurge', '', '#b78eff', 1.25);
       this.triggerStory('firstNova');
       TB.audio.playThunder();
-      for (let i = 0; i < 4; i++) {
-        this.spawnStormBolt(this.camX + 60 + i * 115, 0, TB.H - 18, i % 2 === 0 ? '#7cd9f5' : '#b78eff');
+      for (let i = 0; i < 8; i++) {
+        this.spawnStormBolt(this.camX + (i + 0.5) * (TB.W / 8), 0, TB.H - 18, i % 2 === 0 ? '#7cd9f5' : '#b78eff');
       }
     }
 
@@ -689,6 +799,27 @@
       this.input.jumpPressed = false;
       this.input.dashPressed = false;
       this.input.novaPressed = false;
+      this.input.bladesPressed = false;
+      this.input.legionPressed = false;
+
+      if (!this.demoMode && (!this.bossArena || !this.bossArena.active)) {
+        this.hordeTimer -= dt;
+        if (this.hordeTimer <= 0 && this.enemies.length < 22) {
+          this.hordeTimer = Math.max(1.35, 2.5 - this.tier * 0.25);
+          const spawnBaseX = this.camX + TB.W + 18;
+          const packCount = Math.min(4, 2 + Math.floor(Math.random() * 3));
+          for (let k = 0; k < packCount; k++) {
+            const roll = Math.random();
+            if (roll < 0.32) {
+              this.spawnEnemy('drone', spawnBaseX + k * 28, 70 + Math.random() * 75);
+            } else {
+              const gRow = this.world.groundRow || 13;
+              const type = roll < 0.62 ? 'goombot' : roll < 0.8 ? 'koopa' : roll < 0.92 ? 'hopper' : 'soldier';
+              this.spawnEnemy(type, spawnBaseX + k * 22, (gRow - 2) * T);
+            }
+          }
+        }
+      }
 
       // Smooth forward camera with subtle facing look-ahead
       const desiredLook = p.facing * 20;
@@ -971,6 +1102,12 @@
         }
 
         if (TB.aabb(p, e)) {
+          if (p.dashing) {
+            p.dashCooldown = Math.max(0.06, p.dashCooldown * 0.45);
+            this.killEnemy(e, true);
+            this.spawnFloatingText(e.x + 6, e.y - 12, 'BLITZ', '#7cd9f5');
+            continue;
+          }
           if (p.starTimer > 0) {
             this.killEnemy(e, true);
             continue;
@@ -1125,6 +1262,97 @@
         pt.y += pt.vy * dt;
       }
 
+      for (let i = this.chainArcs.length - 1; i >= 0; i--) {
+        this.chainArcs[i].life -= dt;
+        if (this.chainArcs[i].life <= 0) this.chainArcs.splice(i, 1);
+      }
+
+      for (let i = this.homingBlades.length - 1; i >= 0; i--) {
+        const b = this.homingBlades[i];
+        b.life -= dt;
+        if (b.life <= 0) { this.homingBlades.splice(i, 1); continue; }
+        b.trail.push({ x: b.x, y: b.y });
+        if (b.trail.length > 6) b.trail.shift();
+
+        let target = null;
+        let bestD = 320;
+        for (const e of this.enemies) {
+          if (!e.alive || e.x < this.camX - 30 || e.x > this.camX + TB.W + 60) continue;
+          const d = Math.hypot(e.x + e.w / 2 - b.x, e.y + e.h / 2 - b.y);
+          if (d < bestD) { bestD = d; target = { x: e.x + e.w / 2, y: e.y + e.h / 2 }; }
+        }
+        if (!target && this.boss && this.boss.alive) {
+          target = { x: this.boss.x + 28, y: this.boss.y + 26 };
+        }
+        if (target) {
+          const desiredA = Math.atan2(target.y - b.y, target.x - b.x);
+          b.vx += (Math.cos(desiredA) * b.speed - b.vx) * Math.min(1, dt * 11);
+          b.vy += (Math.sin(desiredA) * b.speed - b.vy) * Math.min(1, dt * 11);
+        }
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+
+        let hit = false;
+        if (this.boss && this.boss.alive && b.x > this.boss.x && b.x < this.boss.x + this.boss.w && b.y > this.boss.y && b.y < this.boss.y + this.boss.h) {
+          this.boss.damage(b.damage, this);
+          this.spawnBurst(b.x, b.y, '#b78eff', 4, 70);
+          hit = true;
+        }
+        if (!hit) {
+          for (const e of this.enemies) {
+            if (!e.alive) continue;
+            if (b.x > e.x - 5 && b.x < e.x + e.w + 5 && b.y > e.y - 5 && b.y < e.y + e.h + 5) {
+              e.hp -= b.damage;
+              e.hitFlash = 0.08;
+              if (e.hp <= 0) this.killEnemy(e, true);
+              else this.spawnBurst(b.x, b.y, '#7cd9f5', 3, 60);
+              hit = true;
+              break;
+            }
+          }
+        }
+        if (hit) this.homingBlades.splice(i, 1);
+      }
+
+      for (let i = this.shadowLegion.length - 1; i >= 0; i--) {
+        const k = this.shadowLegion[i];
+        k.life -= dt;
+        k.x += k.vx * dt;
+        if (k.life <= 0) { this.shadowLegion.splice(i, 1); continue; }
+        for (const e of this.enemies) {
+          if (!e.alive || k.hitSet.has(e)) continue;
+          if (Math.abs((e.x + e.w / 2) - (k.x + k.w / 2)) < 26 && Math.abs((e.y + e.h / 2) - (k.y + k.h / 2)) < 38) {
+            k.hitSet.add(e);
+            this.killEnemy(e, true);
+          }
+        }
+        if (this.boss && this.boss.alive && !k.hitSet.has(this.boss) && TB.aabb(k, this.boss)) {
+          k.hitSet.add(this.boss);
+          this.boss.damage(8, this);
+          this.spawnBurst(this.boss.x + 28, this.boss.y + 26, '#b78eff', 8, 100);
+        }
+        for (let bi = this.enemyBullets.length - 1; bi >= 0; bi--) {
+          const eb = this.enemyBullets[bi];
+          if (Math.abs(eb.x - (k.x + 8)) < 20 && Math.abs(eb.y - (k.y + 14)) < 26) {
+            this.enemyBullets.splice(bi, 1);
+          }
+        }
+      }
+
+      for (let i = this.groundWaves.length - 1; i >= 0; i--) {
+        const wv = this.groundWaves[i];
+        wv.life -= dt;
+        wv.x += wv.vx * dt;
+        if (wv.life <= 0) { this.groundWaves.splice(i, 1); continue; }
+        for (const e of this.enemies) {
+          if (!e.alive || wv.hitSet.has(e)) continue;
+          if (Math.abs(e.x + e.w / 2 - wv.x) < 18 && Math.abs(e.y + e.h - wv.y) < 36) {
+            wv.hitSet.add(e);
+            this.killEnemy(e, true);
+          }
+        }
+      }
+
       // Floating texts
       for (let i = this.texts.length - 1; i >= 0; i--) {
         const tx = this.texts[i];
@@ -1184,6 +1412,16 @@
         if (this.input.mouseActive && this.input.mouseWorld && !this.demoMode) {
           TB.drawAimReticle(ctx, this.player, this.camX, this.input.mouseWorld);
         }
+      }
+
+      for (const k of this.shadowLegion) TB.drawShadowKnight(ctx, k, this.camX, this.time);
+      for (const b of this.homingBlades) TB.drawHomingBlade(ctx, b, this.camX);
+      for (const wv of this.groundWaves) TB.drawGroundWave(ctx, wv, this.camX);
+      for (const ca of this.chainArcs) {
+        ctx.save();
+        ctx.globalAlpha = TB.clamp(ca.life / ca.maxLife, 0, 1);
+        TB.drawLightning(ctx, ca.x1 - this.camX, ca.y1, ca.x2 - this.camX, ca.y2, ca.color, 1.5, 5, 7, ca.seed + this.time * 24);
+        ctx.restore();
       }
 
       // Luminous tapered player bullets
