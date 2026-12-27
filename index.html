@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="description" content="MONSTERA — A sleek dark-fantasy 2D action runner. Draw the dungeon horde away so your squad can reach the Sovereign." />
+  <meta name="theme-color" content="#0d111e" />
+  <title>MONSTERA</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23111626'/%3E%3Cpolygon points='32,8 50,32 32,56 14,32' fill='%237cd9f5'/%3E%3Cpolygon points='32,16 43,32 32,48 21,32' fill='%23b78eff'/%3E%3C/svg%3E" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div id="screen-frame">
+    <canvas id="game-canvas" aria-label="Monstera Game Canvas"></canvas>
+
+    <!-- Skip Intro Button (visible only during opening cutscene) -->
+    <button id="btn-skip-intro" class="skip-btn hidden" title="Skip Cutscene (Space / Enter)">Skip &rsaquo;</button>
+
+    <!-- Minimal Floating In-Game HUD -->
+    <div id="hud-layer" class="hidden" aria-live="polite">
+      <div class="hud-left">
+        <div class="hud-pill score-pill">
+          <span id="hud-score" class="hud-score">0</span>
+          <span id="hud-rank" class="hud-rank">E</span>
+          <span id="hud-combo" class="hud-combo hidden">x2</span>
+        </div>
+        <div class="hud-status-row">
+          <div id="hud-hearts" class="hud-hearts" aria-label="Vitality"></div>
+          <div id="hud-novas" class="hud-novas" aria-label="Stormsurge charges"></div>
+          <span id="hud-lured" class="hud-lured" title="Monsters lured away from your squad">0 lured</span>
+        </div>
+        <div id="hud-combo-track" class="hud-combo-track hidden"><div id="hud-combo-fill"></div></div>
+      </div>
+
+      <div class="hud-center">
+        <div class="hud-pill dist-pill">
+          <span id="hud-dist">0m</span>
+          <span class="hud-dot">&middot;</span>
+          <span id="hud-zone" class="hud-zone">Dusk Outskirts</span>
+        </div>
+        <div class="hud-progress-track" title="Squad stealth progress toward next Seal / Warden">
+          <div id="hud-progress-fill"></div>
+        </div>
+        <div id="hud-squad-label" class="hud-squad-label">Squad to Seal</div>
+        <div id="hud-star-track" class="hud-star-track hidden"><div id="hud-star-fill"></div></div>
+      </div>
+
+      <div class="hud-right">
+        <div class="hud-pill coin-pill" title="Mana Shards">
+          <svg viewBox="0 0 16 16" class="hud-ico coin-ico"><polygon points="8,1.5 13,8 8,14.5 3,8" fill="#7cd9f5" stroke="#245778" stroke-width="1.2"/><polygon points="8,4 10.6,8 8,12 5.4,8" fill="#f0fbff" opacity="0.72"/></svg>
+          <span id="hud-coins">0</span>
+        </div>
+        <div class="hud-pill weapon-pill" id="hud-weapon-pill">
+          <span id="hud-weapon-name">Fang Slash</span>
+          <span id="hud-weapon-ammo" class="hud-ammo">&infin;</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Subtle In-Game Story Dialogue Toast -->
+    <div id="dialogue-box" class="dialogue-box hidden" aria-live="polite">
+      <div id="dialogue-avatar" class="dialogue-avatar hunter">
+        <svg viewBox="0 0 24 24"><polygon points="12,3 20,12 12,21 4,12"/></svg>
+      </div>
+      <div class="dialogue-body">
+        <div id="dialogue-speaker" class="dialogue-speaker">Kaelen</div>
+        <div id="dialogue-text" class="dialogue-text"></div>
+      </div>
+    </div>
+
+    <!-- Minimal Boss Health Bar -->
+    <div id="boss-hud" class="hidden">
+      <div id="boss-name" class="boss-name">Warden of the Pale Gate</div>
+      <div class="boss-bar-bg">
+        <div id="boss-bar-ghost" class="boss-bar-ghost"></div>
+        <div id="boss-bar-fill" class="boss-bar-fill"></div>
+      </div>
+    </div>
+
+    <!-- Minimal Corner Utility Buttons -->
+    <div id="utility-bar">
+      <button id="btn-mute" class="icon-btn" title="Mute / Unmute (M)" aria-label="Toggle audio">
+        <svg id="ico-sound-on" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.8 5.6a9 9 0 0 1 0 12.8"/></svg>
+        <svg id="ico-sound-off" class="hidden" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4V5Z"/><path d="m16 9 5 6M21 9l-5 6"/></svg>
+      </button>
+      <button id="btn-atm" class="icon-btn" title="Toggle Atmosphere &amp; Lightning FX" aria-label="Toggle atmosphere effects">
+        <svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 10-12h-7l0-8Z"/></svg>
+      </button>
+      <button id="btn-pause" class="icon-btn hidden" title="Pause (P / Esc)" aria-label="Pause game">
+        <svg id="ico-pause" viewBox="0 0 24 24"><rect x="7" y="5" width="3.5" height="14" rx="1"/><rect x="13.5" y="5" width="3.5" height="14" rx="1"/></svg>
+        <svg id="ico-play" class="hidden" viewBox="0 0 24 24"><path d="M7 5.5v13l11-6.5L7 5.5Z"/></svg>
+      </button>
+    </div>
+
+    <!-- Full-Bleed Title Screen -->
+    <div id="title-overlay" class="overlay">
+      <div class="title-stack">
+        <h1 class="wordmark">MONSTERA</h1>
+        <div class="tagline">Draw the Horde &middot; Shield the Squad</div>
+
+        <!-- Difficulty Selector Pills -->
+        <div class="diff-selector" role="radiogroup" aria-label="Difficulty">
+          <button class="diff-pill" data-diff="easy">Easy</button>
+          <button class="diff-pill active" data-diff="medium">Medium</button>
+          <button class="diff-pill" data-diff="hard">Hard</button>
+        </div>
+
+        <button id="btn-start" class="btn-primary">Enter Gate</button>
+
+        <div id="title-best" class="best-meta">High Score 0 &middot; Best 0m</div>
+        <div id="title-diff-meta" class="diff-meta">Medium &middot; 3 Vitality &middot; 1.0x Score</div>
+      </div>
+
+      <div class="key-hints">
+        <span><kbd>A/D</kbd> Move</span>
+        <span><kbd>Space</kbd> Jump &times;2</span>
+        <span><kbd>Q/L</kbd> Shadow Step</span>
+        <span><kbd>J/Click</kbd> Slash</span>
+        <span><kbd>E</kbd> Stormsurge</span>
+      </div>
+    </div>
+
+    <!-- Pause Overlay -->
+    <div id="pause-overlay" class="overlay modal-backdrop hidden">
+      <div class="modal-card">
+        <h2>Paused</h2>
+        <div class="stats-grid" id="pause-stats"></div>
+        <div class="controls-list">
+          <div><kbd>A / D</kbd> or <kbd>&larr; / &rarr;</kbd></div><div>Move</div>
+          <div><kbd>Space</kbd> / <kbd>K</kbd></div><div>Jump &amp; Double Jump (S+Jump drops)</div>
+          <div><kbd>Q</kbd> / <kbd>L</kbd> / <kbd>Ctrl</kbd></div><div>Shadow Step (Blink Dash)</div>
+          <div><kbd>J</kbd> / <kbd>Z</kbd> / <kbd>Left Click</kbd></div><div>Energy Slash (hold auto-fire)</div>
+          <div><kbd>Shift</kbd></div><div>Lock Aim</div>
+          <div><kbd>E</kbd> / <kbd>Right Click</kbd></div><div>Stormsurge (Lightning Clear)</div>
+        </div>
+        <div class="btn-row">
+          <button id="btn-resume" class="btn-primary">Resume</button>
+          <button id="btn-restart-pause" class="btn-ghost">Restart</button>
+          <button id="btn-title-pause" class="btn-ghost">Title</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Game Over Overlay -->
+    <div id="gameover-overlay" class="overlay modal-backdrop hidden">
+      <div class="modal-card">
+        <div class="go-header">
+          <span id="new-record-banner" class="record-pill hidden">New Record</span>
+          <h2>Gate Closed</h2>
+          <div id="go-diff-tag" class="go-diff-tag">Medium &middot; Rank E</div>
+        </div>
+        <div class="stats-grid" id="summary-stats"></div>
+        <div class="leaderboard">
+          <div class="lb-head">Highest Scores</div>
+          <div id="leaderboard-list"></div>
+        </div>
+        <div class="btn-row">
+          <button id="btn-retry" class="btn-primary">Re-Enter</button>
+          <button id="btn-menu" class="btn-ghost">Title</button>
+        </div>
+        <div class="modal-hint">Press <kbd>Enter</kbd> or <kbd>Space</kbd> to re-enter</div>
+      </div>
+    </div>
+
+    <!-- Mobile / Touch Controls -->
+    <div id="touch-controls" class="hidden" aria-hidden="true">
+      <div class="touch-group">
+        <button class="touch-btn" data-key="left">&lsaquo;</button>
+        <button class="touch-btn" data-key="right">&rsaquo;</button>
+      </div>
+      <div class="touch-group">
+        <button class="touch-btn touch-sm" data-key="dash">&raquo;</button>
+        <button class="touch-btn touch-sm" data-key="nova">&#9889;</button>
+        <button class="touch-btn touch-action" data-key="shoot">Slash</button>
+        <button class="touch-btn touch-action touch-jump" data-key="jump">Jump</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="src/constants.js"></script>
+  <script src="src/audio.js"></script>
+  <script src="src/sprites.js"></script>
+  <script src="src/world.js"></script>
+  <script src="src/entities.js"></script>
+  <script src="src/game.js"></script>
+  <script src="src/main.js"></script>
+</body>
+</html>
