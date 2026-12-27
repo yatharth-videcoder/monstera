@@ -284,7 +284,10 @@
       this._addCoinArc(11, 15, g - 5.8, 1.4);
 
       this.setTile(20, g - 1, TID.BARREL);
-      this.game.spawnEnemy('goombot', 18.5 * T, (g - 1) * T);
+      this.game.spawnEnemy('goombot', 17.5 * T, (g - 1) * T);
+      this.game.spawnEnemy('goombot', 19.0 * T, (g - 1) * T);
+      this.game.spawnEnemy('goombot', 21.5 * T, (g - 1) * T);
+      this.game.spawnEnemy('soldier', 23.5 * T, (g - 1.4) * T);
       this.nextCol = 26;
     }
 
@@ -386,10 +389,10 @@
         this.game.spawnCapsule(capX, capY);
       }
 
-      if (Math.random() < 0.42 + diff * 0.2) {
-        const droneCount = diff > 0.75 ? 2 : 1;
+      if (Math.random() < 0.75 + diff * 0.15) {
+        const droneCount = diff > 0.45 ? 3 : 2;
         for (let i = 0; i < droneCount; i++) {
-          this.game.spawnEnemy('drone', (startC + 9 + i * 4) * T, randInt(4, 7) * T);
+          this.game.spawnEnemy('drone', (startC + 8 + i * 3.5) * T, randInt(4, 7) * T);
         }
       }
     }
@@ -419,16 +422,16 @@
         else this.setTile(bx + i, by, TID.BRICK);
       }
       this._addCoinArc(bx, bx + 4, by - 1.5, 1.5);
-      if (Math.random() < 0.55) {
-        this.setTile(start + 10, g - 1, TID.BARREL);
-      }
+      this.setTile(start + 10, g - 1, TID.BARREL);
 
+      // Juicy horde pack ready to obliterate!
+      this.game.spawnEnemy('goombot', (start + 6) * T, (g - 1) * T);
       this.game.spawnEnemy(Math.random() < 0.5 ? 'goombot' : 'koopa', (start + 8) * T, (g - 1) * T);
-      if (Math.random() < 0.65 + diff * 0.2) {
-        this.game.spawnEnemy(Math.random() < 0.55 ? 'soldier' : 'hopper', (start + 12) * T, (g - 1.4) * T);
-      }
-      if (diff > 0.45 && Math.random() < 0.5) {
-        this.game.spawnEnemy('goombot', (start + 14) * T, (g - 1) * T);
+      this.game.spawnEnemy('goombot', (start + 9.4) * T, (g - 1) * T);
+      this.game.spawnEnemy(Math.random() < 0.6 ? 'soldier' : 'hopper', (start + 12) * T, (g - 1.4) * T);
+      this.game.spawnEnemy('goombot', (start + 13.8) * T, (g - 1) * T);
+      if (Math.random() < 0.6 + diff * 0.2) {
+        this.game.spawnEnemy('koopa', (start + 15) * T, (g - 1.4) * T);
       }
       this.nextCol = start + len;
     }
